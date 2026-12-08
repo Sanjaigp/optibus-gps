@@ -1,0 +1,28 @@
+{
+  "name": "optibus",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OptiBus Smart Bus Tracking System monorepo",
+  "workspaces": [
+    "server",
+    "dashboard",
+    "ticket-web",
+    "simulator"
+  ],
+  "scripts": {
+    "dev": "concurrently -n SERVER,DASH,TICKET -c cyan,green,magenta \"npm --workspace=server run dev\" \"npm --workspace=dashboard run dev\" \"npm --workspace=ticket-web run dev\"",
+    "simulate": "npm --workspace=simulator run start",
+    "db:generate": "npm --workspace=server run db:generate",
+    "db:push": "npm --workspace=server run db:push",
+    "db:seed": "npm --workspace=server run db:seed",
+    "db:setup": "npm run db:generate && npm run db:push && npm run db:seed",
+    "build": "npm --workspace=server run build && npm --workspace=dashboard run build && npm --workspace=ticket-web run build",
+    "test": "npm --workspace=server run test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

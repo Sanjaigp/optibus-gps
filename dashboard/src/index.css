@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.leaflet-container {
+  font-family: inherit;
+  z-index: 1;
+}
+
+.optibus-marker-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.dark .leaflet-tile-pane {
+  filter: brightness(0.88) contrast(1.05) saturate(0.85);
+}

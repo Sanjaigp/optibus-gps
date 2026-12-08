@@ -1,0 +1,169 @@
+// To switch to PostgreSQL in production:
+// 1. Change provider = "sqlite" to provider = "postgresql"
+// 2. Set DATABASE_URL="postgresql://user:password@host:5432/optibus" in .env
+// 3. Run `npx prisma db push` or `npx prisma migrate deploy`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Bus {
+  id         String     @id @default(cuid())
+  busNumber  String     @unique
+  apiKeyHash String
+  capacity   Int        @default(50)
+  status     String     @default("active") // active | maintenance | inactive
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  trips      Trip[]
+  tickets    Ticket[]
+  locations  Location[]
+  devices    Device[]
+  conductors Conductor[]
+}
+
+model Route {
+  id          String    @id @default(cuid())
+  routeNumber String    @unique
+  name        String
+  color       String    @default("#2563eb")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  stops       Stop[]
+  trips       Trip[]
+  fareRule    FareRule?
+}
+
+model FareRule {
+  id          String   @id @default(cuid())
+  routeId     String   @unique
+  baseFare    Float    @default(10)
+  perStopFare Float    @default(5)
+  updatedAt   DateTime @updatedAt
+
+  route       Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+}
+
+model Stop {
+  id        String    @id @default(cuid())
+  routeId   String
+  name      String
+  sequence  Int
+  lat       Float
+  lng       Float
+
+  route       Route     @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  fromTickets Ticket[]  @relation("FromStop")
+  toTickets   Ticket[]  @relation("ToStop")
+  dropOffs    DropOff[]
+
+  @@unique([routeId, sequence])
+}
+
+model Trip {
+  id                 String    @id @default(cuid())
+  busId              String
+  routeId            String
+  direction          String    @default("outbound") // outbound | inbound
+  startedAt          DateTime  @default(now())
+  endedAt            DateTime?
+  status             String    @default("active") // active | ended
+  lastPassedSequence Int?
+
+  bus      Bus       @relation(fields: [busId], references: [id], onDelete: Cascade)
+  route    Route     @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  tickets  Ticket[]
+  dropOffs DropOff[]
+
+  @@index([busId, status])
+  @@index([routeId, status])
+}
+
+model Ticket {
+  id             String   @id @default(cuid())
+  ticketNumber   String   @unique
+  clientId       String   @unique
+  tripId         String
+  busId          String
+  fromStopId     String
+  toStopId       String
+  passengerCount Int      @default(1)
+  fare           Float    @default(0)
+  isPass         Boolean  @default(false)
+  issuedAt       DateTime @default(now())
+
+  trip     Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  bus      Bus  @relation(fields: [busId], references: [id], onDelete: Cascade)
+  fromStop Stop @relation("FromStop", fields: [fromStopId], references: [id])
+  toStop   Stop @relation("ToStop", fields: [toStopId], references: [id])
+
+  @@index([tripId])
+  @@index([busId, issuedAt])
+}
+
+model DropOff {
+  id        String   @id @default(cuid())
+  tripId    String
+  count     Int
+  stopId    String?
+  createdAt DateTime @default(now())
+
+  trip Trip  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  stop Stop? @relation(fields: [stopId], references: [id])
+
+  @@index([tripId])
+}
+
+model Location {
+  id         String   @id @default(cuid())
+  busId      String
+  lat        Float
+  lng        Float
+  speedKmh   Float    @default(0)
+  heading    Float    @default(0)
+  fix        Boolean  @default(true)
+  recordedAt DateTime @default(now())
+
+  bus Bus @relation(fields: [busId], references: [id], onDelete: Cascade)
+
+  @@index([busId, recordedAt])
+}
+
+model Device {
+  id         String   @id @default(cuid())
+  busId      String
+  type       String   // gps | ticket
+  ipAddress  String   @default("0.0.0.0")
+  lastSeenAt DateTime @default(now())
+  signal     Int?
+  gpsFix     Boolean  @default(true)
+
+  bus Bus @relation(fields: [busId], references: [id], onDelete: Cascade)
+
+  @@unique([busId, type])
+}
+
+model Conductor {
+  id      String @id @default(cuid())
+  name    String
+  pinHash String
+  busId   String
+
+  bus Bus @relation(fields: [busId], references: [id], onDelete: Cascade)
+
+  @@index([busId])
+}
+
+model Admin {
+  id           String @id @default(cuid())
+  email        String @unique
+  name         String
+  passwordHash String
+}
